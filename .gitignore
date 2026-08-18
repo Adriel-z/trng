@@ -1,0 +1,28 @@
+# Build artifacts
+build*/
+out/
+*.o
+*.a
+*.so
+*.so.*
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+Makefile
+compile_commands.json
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Test data (sample files in data/ are committed; manifest is regenerated)
+data/manifest.json
+
+# Benchmarks (regenerated on demand)
+bench_results.json

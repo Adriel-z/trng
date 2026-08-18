@@ -1,0 +1,13 @@
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/trngTargets.cmake")
+
+# Convenience: if the consumer asks for trng::trng and only the shared
+# library was built, alias trng::trng to trng::trng_shared.
+if(NOT TARGET trng::trng AND TARGET trng::trng_shared)
+  add_library(trng::trng INTERFACE IMPORTED)
+  set_target_properties(trng::trng PROPERTIES
+      INTERFACE_LINK_LIBRARIES trng::trng_shared)
+endif()
+
+check_required_components(trng)

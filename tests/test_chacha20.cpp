@@ -1,0 +1,129 @@
+/*
+ * test_chacha20.cpp - ChaCha20 correctness tests (RFC 8439 vectors).
+ *
+ * trng - True Random Number Generator library
+ * SPDX-License-Identifier: MIT
+ */
+
+#include <cstdint>
+#include <cstring>
+
+#include "trng/chacha20.hpp"
+#include "test_framework.hpp"
+
+namespace {
+
+void test_rfc8439_keystream_block() {
+  const uint8_t key[32] = {
+      0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a,
+      0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15,
+      0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f};
+  /* RFC 8439 Section 2.3.2: nonce = 00 00 00 09 00 00 00 4a 00 00 00 00. */
+  const uint8_t nonce[12] = {0x00, 0x00, 0x00, 0x09, 0x00, 0x00,
+                             0x00, 0x4a, 0x00, 0x00, 0x00, 0x00};
+  /* Expected first keystream block, RFC 8439 Section 2.3.2 (counter=1). */
+  const uint8_t expected[64] = {
+      0x10, 0xf1, 0xe7, 0xe4, 0xd1, 0x3b, 0x59, 0x15, 0x50, 0x0f, 0xdd,
+      0x1f, 0xa3, 0x20, 0x71, 0xc4, 0xc7, 0xd1, 0xf4, 0xc7, 0x33, 0xc0,
+      0x68, 0x03, 0x04, 0x22, 0xaa, 0x9a, 0xc3, 0xd4, 0x6c, 0x4e, 0xd2,
+      0x82, 0x64, 0x46, 0x07, 0x9f, 0xaa, 0x09, 0x14, 0xc2, 0xd7, 0x05,
+      0xd9, 0x8b, 0x02, 0xa2, 0xb5, 0x12, 0x9c, 0xd1, 0xde, 0x16, 0x4e,
+      0xb9, 0xcb, 0xd0, 0x83, 0xe8, 0xa2, 0x50, 0x3c, 0x4e};
+
+  trng::chacha20 c;
+  c.set_key(key);
+  c.set_nonce(nonce);
+  c.set_counter(1);
+
+  uint8_t block[64];
+  CHECK(c.generate_block(block));
+  CHECK(std::memcmp(block, expected, 64) == 0);
+  CHECK_EQ(c.counter(), 2u);
+
+  /* The second block must differ from the first. */
+  uint8_t block2[64];
+  CHECK(c.generate_block(block2));
+  CHECK(std::memcmp(block, block2, 64) != 0);
+}
+
+void test_rfc8439_encryption() {
+  /* RFC 8439 Section 2.4.2 plaintext (first 64 bytes). */
+  const char* plaintext =
+      "Ladies and Gentlemen of the class of '99: If I could offer you only "
+      "one tip for the future, sunscreen would be it.";
+  /* Expected ciphertext for the first 64 bytes (RFC 8439 Section 2.4.2). */
+  const uint8_t expected_ct[64] = {
+      0x6e, 0x2e, 0x35, 0x9a, 0x25, 0x68, 0xf9, 0x80, 0x41, 0xba, 0x07,
+      0x28, 0xdd, 0x0d, 0x69, 0x81, 0xe9, 0x7e, 0x7a, 0xec, 0x1d, 0x43,
+      0x60, 0xc2, 0x0a, 0x27, 0xaf, 0xcc, 0xfd, 0x9f, 0xae, 0x0b, 0xf9,
+      0x1b, 0x65, 0xc5, 0x52, 0x47, 0x33, 0xab, 0x8f, 0x59, 0x3d, 0xab,
+      0xcd, 0x62, 0xb3, 0x57, 0x16, 0x39, 0xd6, 0x24, 0xe6, 0x51, 0x52,
+      0xab, 0x8f, 0x53, 0x0c, 0x35, 0x9f, 0x08, 0x61, 0xd8};
+
+  const uint8_t key[32] = {
+      0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a,
+      0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15,
+      0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f};
+  /* RFC 8439 Section 2.4.2 uses nonce 00:00:00:00:00:00:00:4a:00:00:00:00
+   * (no 0x09 byte, unlike the Section 2.3.2 block-function vector). */
+  const uint8_t nonce[12] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                             0x00, 0x4a, 0x00, 0x00, 0x00, 0x00};
+
+  trng::chacha20 c;
+  c.set_key(key);
+  c.set_nonce(nonce);
+  c.set_counter(1);
+
+  uint8_t keystream[64];
+  CHECK(c.generate_block(keystream));
+
+  uint8_t ct[64];
+  for (size_t i = 0; i < 64; ++i) {
+    ct[i] = static_cast<uint8_t>(plaintext[i]) ^ keystream[i];
+  }
+  CHECK(std::memcmp(ct, expected_ct, 64) == 0);
+}
+
+void test_counter_wrap_guard() {
+  trng::chacha20 c;
+  uint8_t zero[32] = {0};
+  uint8_t nonce[12] = {0};
+  c.set_key(zero);
+  c.set_nonce(nonce);
+  /* The largest counter that may still produce a block is 0xFFFFFFFE
+   * (incrementing it yields 0xFFFFFFFF, which is representable). */
+  c.set_counter(0xfffffffeu);
+  uint8_t block[64];
+  CHECK(c.generate_block(block)); /* counter -> 0xFFFFFFFF */
+  CHECK(!c.generate_block(block)); /* next block would wrap -> must fail */
+}
+
+void test_reseed_rekeys() {
+  trng::chacha20 c;
+  uint8_t seed[44] = {0};
+  c.reseed(seed);
+  uint8_t a[64];
+  CHECK(c.generate_block(a));
+  uint8_t seed2[44] = {1};
+  c.reseed(seed2);
+  uint8_t b[64];
+  CHECK(c.generate_block(b));
+  CHECK(std::memcmp(a, b, 64) != 0);
+  CHECK_EQ(c.counter(), 1u); /* counter reset by reseed */
+}
+
+void test_self_test() {
+  CHECK(trng::chacha20::self_test());
+}
+
+void run_all_tests() {
+  test_rfc8439_keystream_block();
+  test_rfc8439_encryption();
+  test_counter_wrap_guard();
+  test_reseed_rekeys();
+  test_self_test();
+}
+
+} /* anonymous namespace */
+
+TEST_MAIN()

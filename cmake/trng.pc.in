@@ -1,0 +1,10 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${exec_prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: trng
+Description: True Random Number Generator library (ChaCha20 DRBG, OS entropy + RDRAND, thread-local concurrency)
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -ltrng
+Cflags: -I${includedir}

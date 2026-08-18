@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test:
+    name: Build & test (Ubuntu, gcc)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: >
+          cmake -B build
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DTRNG_ENABLE_SANITIZERS=ON
+
+      - name: Build
+        run: cmake --build build -j2
+
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Smoke test tools
+        run: |
+          ./build/tools/trng-demo --self-test
+          ./build/tools/trng-demo --count 4 --format u64
+          ./build/tools/trng-stats --bytes 65536
+
+  clang:
+    name: Build & test (clang)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure with clang
+        run: >
+          CC=clang CXX=clang++
+          cmake -B build-clang -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build-clang -j2
+      - name: Run tests
+        run: ctest --test-dir build-clang --output-on-failure
