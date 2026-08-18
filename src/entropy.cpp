@@ -122,14 +122,14 @@ status os_entropy::fill(void* out, size_t n) noexcept {
 namespace {
 
 #if defined(__x86_64__) || defined(__i386__)
-/* Feature detection via GCC/Clang CPU dispatch ("rdrnd" is GCC's name
- * for the RDRAND instruction feature). */
+/* Feature detection via CPUID leaf 1, ECX bit 30 (RDRAND).
+ * Portable across GCC and Clang (clang rejects "rdrnd" as a
+ * __builtin_cpu_supports string). */
+#include <cpuid.h>
 bool cpu_has_rdrand() noexcept {
-#if defined(__GNUC__) || defined(__clang__)
-  return __builtin_cpu_supports("rdrnd") != 0;
-#else
-  return false;
-#endif
+  unsigned eax = 0, ebx = 0, ecx = 0, edx = 0;
+  if (__get_cpuid(1, &eax, &ebx, &ecx, &edx) == 0) return false;
+  return (ecx & (1u << 30)) != 0; /* CPUID.01H:ECX.RDRAND[bit 30] */
 }
 
 /*

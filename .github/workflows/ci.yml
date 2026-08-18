@@ -30,9 +30,9 @@ jobs:
 
       - name: Smoke test tools
         run: |
-          ./build/tools/trng-demo --self-test
-          ./build/tools/trng-demo --count 4 --format u64
-          ./build/tools/trng-stats --bytes 65536
+          ./build/trng-demo --self-test
+          ./build/trng-demo --count 4 --format u64
+          ./build/trng-stats --bytes 65536
 
   clang:
     name: Build & test (clang)
